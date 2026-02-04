@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    
+    <!-- 1. 打包图标：确保项目根目录下真的有一个 app.ico 文件 -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    
+    <RootNamespace>hosts_mgr</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+    
+    <!-- 2. 隐式引用：允许不写常用的 using 指令 -->
+    <ImplicitUsings>enable</ImplicitUsings>
+    
+    <!-- 3. 关闭可空检查：消除那些烦人的 null 警告 -->
+    <Nullable>disable</Nullable>
+    <!-- 4. 强制让程序对 DPI 不敏感，保持原始像素尺寸 -->
+    <ApplicationHighDpiMode>DpiUnaware</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+  <!-- 4. 新增：排除 Backups 文件夹，防止“多个入口点”错误 -->
+  <ItemGroup>
+    <Compile Remove="Backups\**" />
+    <None Include="Backups\**" />
+  </ItemGroup>
+
+  <!-- 5. 核心：编译前自动杀掉旧进程，解决文件被占用报错 -->
+  <!-- <Target Name="KillOldProcess" BeforeTargets="PreBuildControl;Build">
+    <Exec Command="taskkill /f /im hosts-mgr.exe /fi &quot;status eq running&quot; 2&gt;nul &amp; set errorlevel=0" IgnoreExitCode="true" />
+  </Target> -->
+
+</Project>

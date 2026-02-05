@@ -40,10 +40,7 @@ static class Program
 
             // 如果是第一个运行的实例，才执行下面的代码
             ApplicationConfiguration.Initialize();
-            // Application.EnableVisualStyles();
-            // Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new EditorForm());
-            // Application.Run(new Form1());
         }
         // ==============================
     }

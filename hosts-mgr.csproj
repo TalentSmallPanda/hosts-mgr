@@ -26,8 +26,8 @@
   </ItemGroup>
 
   <!-- 5. 核心：编译前自动杀掉旧进程，解决文件被占用报错 -->
-  <!-- <Target Name="KillOldProcess" BeforeTargets="PreBuildControl;Build">
-    <Exec Command="taskkill /f /im hosts-mgr.exe /fi &quot;status eq running&quot; 2&gt;nul &amp; set errorlevel=0" IgnoreExitCode="true" />
+  <!-- <Target Name="KillProcess" BeforeTargets="PrepareForBuild">
+    <Exec Command="taskkill /f /im hosts-mgr.exe /fi &quot;status eq running&quot;" IgnoreExitCode="true" />
   </Target> -->
 
 </Project>

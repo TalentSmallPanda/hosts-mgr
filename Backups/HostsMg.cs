@@ -10,21 +10,6 @@ using System.Security.Principal;
 using System.Linq;
 using System.Threading;
 
-// ================= 数据模型 =================
-public class HostProfile
-{
-  public string Name { get; set; }
-  public string Content { get; set; }
-  public bool IsActive { get; set; }
-
-  public HostProfile()
-  {
-    Name = "新配置";
-    Content = "";
-    IsActive = false;
-  }
-}
-
 // ================= 主程序入口 =================
 public class Program
 {
@@ -72,6 +57,21 @@ public class Program
   }
 }
 
+// ================= 数据模型 =================
+public class HostProfile
+{
+  public string Name { get; set; }
+  public string Content { get; set; }
+  public bool IsActive { get; set; }
+
+  public HostProfile()
+  {
+    Name = "新配置";
+    Content = "";
+    IsActive = false;
+  }
+}
+
 // ================= 窗口1：主窗口 (编辑器) =================
 public class EditorForm : Form
 {
@@ -96,6 +96,13 @@ public class EditorForm : Form
 
     LoadData();
     InitUI();
+    var prop = typeof(Control).GetProperty("DoubleBuffered",
+      System.Reflection.BindingFlags.NonPublic |
+      System.Reflection.BindingFlags.Instance);
+    if (prop != null)
+    {
+      prop.SetValue(listMenu, true, null); // 注意老版 SetValue 需要三个参数
+    }
     InitTray(); // 初始化托盘
   }
 
@@ -132,7 +139,9 @@ public class EditorForm : Form
     trayIcon = new NotifyIcon();
     trayIcon.Text = "Hosts";
     // 🚀, 🌐, 🔒, 📝, 😈
-    trayIcon.Icon = CreateIconFromEmoji("📝");
+    // trayIcon.Icon = CreateIconFromEmoji("📝");
+    // 2. 设置图标（必须设置，否则看不见）
+    trayIcon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     trayIcon.Visible = true;
 
     // 1. 双击显示
@@ -176,6 +185,7 @@ public class EditorForm : Form
 
   private void InitUI()
   {
+    this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     // 工具栏
     toolBar = new ToolStrip();
     toolBar.Dock = DockStyle.Top;
@@ -186,7 +196,7 @@ public class EditorForm : Form
     btnMini.Alignment = ToolStripItemAlignment.Right;
     btnMini.Font = new Font(btnMini.Font, FontStyle.Bold);
 
-    toolBar.Items.AddRange(new ToolStripItem[] { btnAdd, btnDel, new ToolStripSeparator(), btnSave, btnMini });
+    toolBar.Items.AddRange(new ToolStripItem[] { btnAdd, new ToolStripSeparator(), btnDel, new ToolStripSeparator(), btnSave, btnMini });
 
     // 分割容器
     SplitContainer split = new SplitContainer();
@@ -197,8 +207,72 @@ public class EditorForm : Form
     // 左边：配置列表
     listMenu = new ListBox();
     listMenu.Dock = DockStyle.Fill;
+    listMenu.IntegralHeight = false;
     listMenu.BorderStyle = BorderStyle.FixedSingle;
     listMenu.Font = new Font("Microsoft YaHei", 12);
+    listMenu.DrawMode = DrawMode.OwnerDrawFixed; // 开启自定义绘制模式
+    listMenu.ItemHeight = 30; // 设置每一行的高度（40看起来很大气）
+
+    // 1. 绘制逻辑：画名字 + 画 X
+    listMenu.DrawItem += (s, e) =>
+    {
+      if (e.Index < 0) return;
+
+      HostProfile p = listMenu.Items[e.Index] as HostProfile;
+      if (p == null) return;
+
+      e.DrawBackground(); // 画背景（处理选中色）
+      Graphics g = e.Graphics;
+      bool isSelected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+
+      // A. 画激活状态的小圆点 (如果有的话)
+      if (p.IsActive)
+      {
+        g.FillEllipse(Brushes.LimeGreen, e.Bounds.X + 6, e.Bounds.Y + 13, 8, 8);
+      }
+
+      // B. 画名字 (垂直居中)
+      Brush textBrush = isSelected ? Brushes.White : new SolidBrush(Color.FromArgb(60, 60, 60));
+      float textY = e.Bounds.Y + (e.Bounds.Height - g.MeasureString(p.Name, e.Font).Height) / 2;
+      g.DrawString(p.Name, e.Font, textBrush, e.Bounds.X + 20, textY);
+
+      // C. 画右侧的 X 按钮
+      // 我们假设右侧 35 像素是 X 的点击区
+      Rectangle xRect = new Rectangle(e.Bounds.Right - 30, e.Bounds.Y, 30, e.Bounds.Height);
+      Color xColor = isSelected ? Color.White : Color.Gray;
+      using (Pen pen = new Pen(xColor, 2))
+      {
+        // 画一个简单的 X 形状
+        int padding = 11;
+        g.DrawLine(pen, xRect.Left + padding, xRect.Top + padding, xRect.Right - padding, xRect.Bottom - padding);
+        g.DrawLine(pen, xRect.Left + padding, xRect.Bottom - padding, xRect.Right + -padding, xRect.Top + padding);
+      }
+
+      e.DrawFocusRectangle();
+    };
+
+    // 2. 点击逻辑：判定是点到了行，还是点到了行里的 X
+    listMenu.MouseDown += (s, e) =>
+    {
+      int index = listMenu.IndexFromPoint(e.Location);
+      if (index < 0) return;
+
+      // 获取这一行的矩形区域
+      Rectangle itemRect = listMenu.GetItemRectangle(index);
+      // 定义 X 按钮的判定区域 (右侧 35 像素)
+      Rectangle xRect = new Rectangle(itemRect.Right - 35, itemRect.Y, 35, itemRect.Height);
+
+      if (xRect.Contains(e.Location))
+      {
+        // 点到了 X：执行删除
+        listMenu.SelectedIndex = index; // 先选中这一行
+        PerformDeleteAction();          // 调用删除方法
+      }
+      else
+      {
+        // 点到了行其他位置：正常切换选中项（ListBox 默认行为会处理）
+      }
+    };
     listMenu.SelectedIndexChanged += OnSelectChange;
     listMenu.DoubleClick += OnListDoubleClick;  // 双击重命名
     split.Panel1.Controls.Add(listMenu);
@@ -249,9 +323,9 @@ public class EditorForm : Form
 
   private void OnAdd(object sender, EventArgs e)
   {
-    if (profiles.Count >= 5)
+    if (profiles.Count >= 10)
     {
-      MessageBox.Show("免费版最多只能新建 5 个配置！\n请升级会员解锁无限限制 (误)", "数量限制");
+      MessageBox.Show("免费版最多只能新建 10 个配置！\n", "数量限制");
       return;
     }
     // ========================
@@ -263,9 +337,52 @@ public class EditorForm : Form
     listMenu.SelectedIndex = profiles.Count - 1;
   }
 
-  private void OnDelete(object sender, EventArgs e)
+  private void PerformDeleteAction()
   {
     HostProfile item = listMenu.SelectedItem as HostProfile;
+    if (item != null)
+    {
+      // 弹出确认框时，Windows 窗口管理有时会引起闪烁
+      if (MessageBox.Show("确定删除 \"" + item.Name + "\" 吗？", "确认",
+          MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+      {
+        int oldIndex = listMenu.SelectedIndex;
+
+        // 1. 从数据源移除
+        profiles.Remove(item);
+
+        // 2. 不要调用 RefreshList()，直接操作 UI 列表
+        listMenu.BeginUpdate(); // 锁定界面，不让它乱跳
+        listMenu.Items.Remove(item);
+
+        // 3. 处理选中位置
+        if (listMenu.Items.Count > 0)
+        {
+          listMenu.SelectedIndex = Math.Min(oldIndex, listMenu.Items.Count - 1);
+        }
+        else
+        {
+          txtName.Text = "";
+          txtContent.Text = "";
+        }
+        listMenu.EndUpdate(); // 解锁，一次性画完
+
+        SaveData();
+      }
+    }
+  }
+
+  // 别忘了把工具栏的删除按钮事件也改一下，直接调用这个方法
+  private void OnDelete(object sender, EventArgs e)
+  {
+    PerformDeleteAction();
+  }
+
+  private void OnDelete1(object sender, EventArgs e)
+  {
+    int index = listMenu.SelectedIndex; // 1. 记录删除前的索引
+    HostProfile item = listMenu.SelectedItem as HostProfile;
+
     if (item != null)
     {
       if (MessageBox.Show("确定删除 \"" + item.Name + "\" 吗？", "确认",
@@ -273,8 +390,19 @@ public class EditorForm : Form
       {
         profiles.Remove(item);
         RefreshList();
-        txtContent.Text = "";
-        txtName.Text = "";
+
+        // 2. 如果列表还没删光，计算并设置新索引
+        if (listMenu.Items.Count > 0)
+        {
+          // 如果删的是最后一个，就选新的最后一个；否则索引保持不变（后面的项会自动顶上来）
+          listMenu.SelectedIndex = Math.Min(index, listMenu.Items.Count - 1);
+        }
+        else
+        {
+          // 3. 列表删光了，清空右侧编辑区
+          txtContent.Text = "";
+          txtName.Text = "";
+        }
       }
     }
   }
@@ -338,14 +466,14 @@ public class EditorForm : Form
 
   private void RefreshList()
   {
+    listMenu.BeginUpdate(); // 禁止重绘，防止闪烁
     listMenu.Items.Clear();
     foreach (var p in profiles)
     {
-      // 显示激活状态标记
-      string display = p.IsActive ? "✓ " + p.Name : "   " + p.Name;
       listMenu.Items.Add(p);
     }
     listMenu.DisplayMember = "Name";
+    listMenu.EndUpdate();
   }
 
   private void LoadData()
@@ -401,7 +529,7 @@ public class EditorForm : Form
   }
 }
 
-// ================= 窗口2：mini窗口 (Mini Widget) =================
+// ================= 窗口2：mini窗口 (Mini HUD)  =================
 public class MiniForm : Form
 {
   private List<HostProfile> profiles;
@@ -414,47 +542,56 @@ public class MiniForm : Form
     this.parentForm = parent;
     this.hostsPath = Path.Combine(Environment.SystemDirectory, @"drivers\etc\hosts");
 
-    this.Text = "Hosts Widget";
+    // 1. 基础样式
+    this.Text = "Hosts HUD";
     this.FormBorderStyle = FormBorderStyle.None;
     this.TopMost = true;
-    this.BackColor = Color.FromArgb(40, 40, 40);
+    this.BackColor = Color.FromArgb(45, 45, 45); // 深灰色背景
     this.StartPosition = FormStartPosition.Manual;
     this.Location = new Point(Screen.PrimaryScreen.WorkingArea.Width - 220, 50);
     this.ShowInTaskbar = false;
 
-    int h = 50 + (profiles.Count * 25);
-    this.Size = new Size(200, Math.Max(h, 80));
-
-    // 标题栏
+    // 3. 标题栏 (可拖动)
     Label lblTitle = new Label();
-    lblTitle.Text = ":: Mini Hosts ::  (右键菜单)";
-    lblTitle.ForeColor = Color.LightGray;
-    lblTitle.Font = new Font("Microsoft YaHei", 9, FontStyle.Bold);
+    lblTitle.Text = ":  Mini Hosts  :  (右键菜单)";
+    lblTitle.ForeColor = Color.DarkGray;
+    lblTitle.Font = new Font("Microsoft YaHei", 8, FontStyle.Bold);
     lblTitle.Dock = DockStyle.Top;
     lblTitle.Height = 25;
     lblTitle.TextAlign = ContentAlignment.MiddleCenter;
     lblTitle.MouseDown += OnMouseDownDrag;
     lblTitle.Cursor = Cursors.SizeAll;
     this.Controls.Add(lblTitle);
+    int titleHeight = 25; // 标题栏缩减
+    int rowHeight = 22;   // 每行高度缩减
+    this.Width = 160;     // 宽度也可以窄一点
+    this.Height = titleHeight + (profiles.Count * rowHeight) + 5; // 总高度动态紧缩
 
-    // 配置列表
-    int y = 30;
+    int y = titleHeight; // 从标题栏下方紧接着开始
     foreach (var p in profiles)
     {
+      Panel row = new Panel();
+      row.Size = new Size(this.Width - 10, rowHeight);
+      row.Location = new Point(5, y);
+
       CheckBox cb = new CheckBox();
       cb.Text = p.Name;
-      cb.ForeColor = Color.White;
-      cb.Font = new Font("Microsoft YaHei", 9);
-      cb.Location = new Point(15, y);
+      cb.ForeColor = p.IsActive ? Color.LimeGreen : Color.White;
+      cb.Font = new Font("Microsoft YaHei", 8.5f, p.IsActive ? FontStyle.Bold : FontStyle.Regular);
       cb.AutoSize = true;
+      cb.Location = new Point(3, 2); // 靠左靠上微调
       cb.Checked = p.IsActive;
       cb.Tag = p;
+      cb.Cursor = Cursors.Hand;
       cb.CheckedChanged += OnToggle;
-      this.Controls.Add(cb);
-      y += 28;
+
+      row.Controls.Add(cb);
+      this.Controls.Add(row);
+
+      y += rowHeight;
     }
 
-    // 右键菜单
+    // 5. 右键菜单
     ContextMenuStrip cm = new ContextMenuStrip();
     Image iconShow = SystemIcons.Information.ToBitmap();
     cm.Items.Add("显示主界面", iconShow, OnBackToEdit);
@@ -462,7 +599,8 @@ public class MiniForm : Form
     Image iconExit = SystemIcons.Error.ToBitmap();
     cm.Items.Add("退出程序", iconExit, OnExit);
     this.ContextMenuStrip = cm;
-    // 圆角效果（可选）
+
+    // 6. 圆角效果
     this.Region = CreateRoundRegion(this.Width, this.Height, 10);
   }
 
@@ -502,6 +640,8 @@ public class MiniForm : Form
     CheckBox cb = sender as CheckBox;
     HostProfile p = cb.Tag as HostProfile;
     p.IsActive = cb.Checked;
+    cb.ForeColor = cb.Checked ? Color.LimeGreen : Color.White;
+    cb.Font = new Font("Microsoft YaHei", 8.5f, cb.Checked ? FontStyle.Bold : FontStyle.Regular);
     ApplyHosts();
     parentForm.SaveData();
   }
@@ -522,7 +662,6 @@ public class MiniForm : Form
       using (StreamWriter sw = new StreamWriter(hostsPath))
       {
         foreach (var l in cleanLines) sw.WriteLine(l);
-
         sw.WriteLine("");
         sw.WriteLine("# === HostsMg By C# ===");
         sw.WriteLine("# 下面的内容由管理器自动生成，请勿手动修改");
@@ -537,17 +676,9 @@ public class MiniForm : Form
           }
         }
       }
-
-      // 刷新 DNS
-      ProcessStartInfo psi = new ProcessStartInfo("ipconfig", "/flushdns");
-      psi.CreateNoWindow = true;
-      psi.UseShellExecute = false;
-      Process.Start(psi);
+      Process.Start(new ProcessStartInfo("ipconfig", "/flushdns") { CreateNoWindow = true, UseShellExecute = false });
     }
-    catch (Exception ex)
-    {
-      MessageBox.Show("写入 Hosts 失败: " + ex.Message);
-    }
+    catch (Exception ex) { MessageBox.Show("写入失败: " + ex.Message); }
   }
 
   [System.Runtime.InteropServices.DllImport("user32.dll")]

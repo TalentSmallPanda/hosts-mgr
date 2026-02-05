@@ -63,10 +63,16 @@ dotnet new winforms -n hosts-mgr
 ```bash
 dotnet run
 ```
+### 热更新
+```bash
+dotnet watch run --no-hot-reload
+```
 
 ## 📦 打包部署
 
-### 1. 推荐：单文件打包 (最清爽)
+### 方式一：现代化 .NET 项目打包
+
+#### 1. 推荐：单文件打包 (最清爽)
 生成一个单独的 `.exe` 文件。
 *(前提：对方电脑需要有 .NET 运行环境，Win10/11 通常都有)*
 
@@ -74,11 +80,38 @@ dotnet run
 dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
 ```
 
-### 2. 普通打包 (散装文件)
+#### 2. 普通打包 (散装文件)
 生成一个 .exe 和一堆 .dll 文件。调试方便，但文件夹很乱。
 ```bash
 dotnet publish -c Release -r win-x64 --self-contained false
 ```
+
+### 方式二：传统单文件编译 (复古方式)
+
+项目还提供了一个完整的单文件版本 `Backups/HostsMg.cs`，可以直接用 C# 编译器打包：
+
+#### 准备工作
+1. 将 `Backups/HostsMg.cs` 复制到桌面
+2. （可选）准备一个图标文件 `app.ico` 放在桌面（用于程序图标）
+
+#### 编译命令
+
+**有图标版本**：
+```bash
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /win32icon:$env:userprofile\Desktop\app.ico /out:$env:userprofile\Desktop\HostsMg.exe $env:userprofile\Desktop\HostsMg.cs
+```
+
+**无图标版本**（如果不想准备图标文件，使用默认图标）：
+```bash
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:$env:userprofile\Desktop\HostsMg.exe $env:userprofile\Desktop\HostsMg.cs
+```
+*📦 极致精简：生成的 exe 文件不到 30KB*
+
+#### 优势
+- **零依赖**: 不需要 .NET SDK，只要有 .NET Framework 运行时即可
+- **单文件**: 整个项目就是一个 cs 文件
+- **便携**: 复制文件到任何地方都能编译
+- **复古**: 体验传统 C# 开发方式
 
 ### 参数解释
 - `-c Release`: 发布模式 (优化代码，去调试信息，跑得快)
@@ -139,6 +172,4 @@ dotnet publish -c Release -r win-x64 --self-contained false
 1. **管理员权限**: 程序必须以管理员身份运行
 2. **防病毒软件**: 某些防病毒软件可能会误报，请添加信任
 3. **系统兼容性**: 仅支持 Windows 系统
-4. **配置限制**: 免费版最多支持 5 个配置文件
-
-## 📄 许可证
+4. **配置限制**: 最多支持 10 个配置文件（如有需要可以自己去改源码，参照上面单文件打包的说明）
